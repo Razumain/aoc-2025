@@ -176,4 +176,12 @@ public class Helper {
   public record Route<S>(List<S> path, long cost) {
   }
 
+  public static Character[] getCharacterArray(String text) {
+    Character[] array = new Character[text.length()];
+    for (int i = 0; i < array.length; i++) {
+      array[i] = text.charAt(i);
+    }
+    return array;
+  }
+
 }
