@@ -7,10 +7,32 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Creates a value map of items where the first item in the input row is the key
+ * Creates a map from input lines, where the first item of each line is the key. The map can be made in two ways.
+ *
+ * <p>Counting: the value is the number of lines that start with the key. This answers questions such as "which
+ * item is the most common".</p>
+ * <pre>
+ *   Input lines:  57, 43, 57, 76, 57
+ *   new ValueMap&lt;&gt;(input, true, Integer.class, Integer.class).getMap();   // {57=3, 43=1, 76=1}
+ * </pre>
+ *
+ * <p>Lookup: the value is the rest of the line after the key. This turns input such as "name value" into a table
+ * where the value can be found by name.</p>
+ * <pre>
+ *   Input lines:  "anna 31", "bo 7"
+ *   new ValueMap&lt;&gt;(input, false, String.class, Integer.class).getMap();   // {anna=31, bo=7}
+ * </pre>
+ *
+ * <p>The two classes passed to the constructor decide the type of the keys and the values. The text from the input
+ * is converted to these classes, so that numbers are compared and sorted as numbers. The entries can be taken out
+ * in sorted order with {@link #sortedEntries(boolean)}.</p>
+ *
+ * @param <L> the class of the keys
+ * @param <T> the class of the values
  */
 public class ValueMap <L extends Comparable<L>, T extends Comparable<T>> {
 
+  /** The map, with the keys in the order they first appear in the input */
   public Map<L, T> values;
 
   /**
@@ -52,10 +74,30 @@ public class ValueMap <L extends Comparable<L>, T extends Comparable<T>> {
     }
   }
 
+  /**
+   * Provides the map.
+   *
+   * @return the map, with the keys in the order they first appear in the input
+   */
   public Map<L, T> getMap() {
     return values;
   }
 
+  /**
+   * Provides the entries of the map in sorted order, lowest first. Take entries from the start of the list for the
+   * lowest and from the end of the list for the highest:
+   * <pre>
+   *   List&lt;Map.Entry&lt;Integer, Integer&gt;&gt; sorted = valueMap.sortedEntries(false);
+   *   Integer leastCommon = sorted.get(0).getKey();
+   *   Integer mostCommon = sorted.get(sorted.size() - 1).getKey();
+   * </pre>
+   *
+   * <p>Numbers are sorted by size and text is sorted alphabetically. Note that numbers stored as text are sorted
+   * as text, so that "10" comes before "9". Entries that are equal keep the order they have in the input.</p>
+   *
+   * @param key true to sort the entries by key, false to sort the entries by value
+   * @return a new list with all entries of the map in sorted order
+   */
   public List<Map.Entry<L, T>> sortedEntries(boolean key) {
     List<Map.Entry<L, T>> sortedEntries = new ArrayList<>(values.entrySet());
     if (key) {

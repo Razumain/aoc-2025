@@ -1,4 +1,4 @@
-package com.aaasec.aoc2025.utils;
+package com.aaasec.aoc2025.utils.deprecated;
 
 import lombok.Data;
 

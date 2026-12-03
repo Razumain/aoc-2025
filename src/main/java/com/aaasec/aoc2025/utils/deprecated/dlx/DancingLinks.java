@@ -1,4 +1,4 @@
-package com.aaasec.aoc2025.utils.dlx;
+package com.aaasec.aoc2025.utils.deprecated.dlx;
 
 import java.util.ArrayList;
 import java.util.LinkedList;

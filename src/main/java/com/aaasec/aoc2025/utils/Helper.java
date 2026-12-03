@@ -1,5 +1,6 @@
 package com.aaasec.aoc2025.utils;
 
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,10 +19,39 @@ import java.util.regex.Pattern;
 
 /**
  * Collection of small general purpose helper functions for solving puzzles.
+ *
+ * <p>Reading input:</p>
+ * <ul>
+ *   <li>{@link #numbers(String)} and {@link #unsignedNumbers(String)} take all numbers out of a line of text</li>
+ *   <li>{@link #blocks(List)} splits the input at blank lines</li>
+ *   <li>{@link #getCharacterArray(String)} gives the characters of a text in a form that can be sorted</li>
+ * </ul>
+ *
+ * <p>Working with lists:</p>
+ * <ul>
+ *   <li>{@link #chunk(List, int)} splits a list into groups of a fixed size</li>
+ *   <li>{@link #slidingWindow(List, int)} gives every run of items that follow each other</li>
+ * </ul>
+ *
+ * <p>Searching:</p>
+ * <ul>
+ *   <li>{@link #bfs(Object, Function, Predicate)} finds the shortest route when every step costs the same</li>
+ *   <li>{@link #distances(Object, Function)} gives the number of steps to everything that can be reached</li>
+ *   <li>{@link #dijkstra(Object, Function, Predicate)} finds the cheapest route when steps have different costs</li>
+ * </ul>
+ *
+ * <p>Math:</p>
+ * <ul>
+ *   <li>{@link #polygonCells(List)}, {@link #polygonBorderCells(List)} and {@link #polygonDoubleArea(List)}
+ *   measure a polygon from its corners</li>
+ *   <li>{@link #chineseRemainder(List, List)} finds the number that gives a set of remainders</li>
+ * </ul>
  */
 public class Helper {
 
+  /** A number with an optional minus sign directly in front of it */
   private static final Pattern SIGNED_NUMBER = Pattern.compile("-?\\d+");
+  /** A number without a sign */
   private static final Pattern UNSIGNED_NUMBER = Pattern.compile("\\d+");
 
   private Helper() {
@@ -176,12 +206,157 @@ public class Helper {
   public record Route<S>(List<S> path, long cost) {
   }
 
+  /**
+   * Provides the characters of a text as an array of Character objects. This is the form needed to sort the
+   * characters in an order of your own choice, which is not possible with a plain char array:
+   * <pre>
+   *   Character[] chars = Helper.getCharacterArray("groovy");
+   *   String order = "rvbgyo";
+   *   Arrays.sort(chars, Comparator.comparingInt(order::indexOf));   // r, v, g, y, o, o
+   * </pre>
+   *
+   * @param text the text to take the characters from
+   * @return the characters of the text in the same order as in the text
+   */
   public static Character[] getCharacterArray(String text) {
     Character[] array = new Character[text.length()];
     for (int i = 0; i < array.length; i++) {
       array[i] = text.charAt(i);
     }
     return array;
+  }
+
+  /**
+   * Splits input lines into blocks, where the blocks are separated by one or more blank lines.
+   *
+   * @param lines the input lines
+   * @return the blocks of lines, without the blank lines
+   */
+  public static List<List<String>> blocks(final List<String> lines) {
+    List<List<String>> blocks = new ArrayList<>();
+    List<String> block = new ArrayList<>();
+    for (String line : lines) {
+      if (line.isBlank()) {
+        if (!block.isEmpty()) {
+          blocks.add(block);
+          block = new ArrayList<>();
+        }
+      }
+      else {
+        block.add(line);
+      }
+    }
+    if (!block.isEmpty()) {
+      blocks.add(block);
+    }
+    return blocks;
+  }
+
+  /**
+   * Splits a list into groups of a fixed size. Example: [1, 2, 3, 4, 5, 6] with size 2 gives [1, 2], [3, 4], [5, 6]
+   *
+   * @param list the list to split
+   * @param size the number of items in each group
+   * @param <T> the item class
+   * @return the groups
+   * @throws IllegalArgumentException if the list can not be split into groups of equal size
+   */
+  public static <T> List<List<T>> chunk(final List<T> list, final int size) {
+    if (size < 1 || list.size() % size != 0) {
+      throw new IllegalArgumentException("A list of " + list.size() + " items can not be split into groups of " + size);
+    }
+    List<List<T>> chunks = new ArrayList<>();
+    for (int i = 0; i < list.size(); i += size) {
+      chunks.add(new ArrayList<>(list.subList(i, i + size)));
+    }
+    return chunks;
+  }
+
+  /**
+   * Provides every group of consecutive items of a fixed size.
+   * Example: [1, 2, 3, 4] with size 2 gives [1, 2], [2, 3], [3, 4]
+   *
+   * @param list the list to take groups from
+   * @param size the number of items in each group
+   * @param <T> the item class
+   * @return the groups, which is an empty list if the list is shorter than the size
+   */
+  public static <T> List<List<T>> slidingWindow(final List<T> list, final int size) {
+    List<List<T>> windows = new ArrayList<>();
+    for (int i = 0; i + size <= list.size(); i++) {
+      windows.add(new ArrayList<>(list.subList(i, i + size)));
+    }
+    return windows;
+  }
+
+  /**
+   * Calculates the area enclosed by a polygon (the shoelace formula). The corners are treated as points without
+   * size. Use {@link #polygonCells} to count the cells of a grid covered by a polygon drawn from cell to cell.
+   *
+   * @param corners the corners of the polygon in the order they are connected, clockwise or counterclockwise
+   * @return the enclosed area multiplied by 2, since the area of a polygon with integer corners can end in .5
+   */
+  public static long polygonDoubleArea(final List<Matrix.Location> corners) {
+    long sum = 0;
+    for (int i = 0; i < corners.size(); i++) {
+      Matrix.Location a = corners.get(i);
+      Matrix.Location b = corners.get((i + 1) % corners.size());
+      sum += (long) a.col() * b.row() - (long) a.row() * b.col();
+    }
+    return Math.abs(sum);
+  }
+
+  /**
+   * Counts the cells of a grid covered by a polygon drawn from cell to cell, with the cells of the border included
+   * (the shoelace formula combined with Pick's theorem).
+   *
+   * @param corners the corner cells of the polygon in the order they are connected, clockwise or counterclockwise
+   * @return the number of cells on the border and inside the polygon
+   */
+  public static long polygonCells(final List<Matrix.Location> corners) {
+    return (polygonDoubleArea(corners) + polygonBorderCells(corners)) / 2 + 1;
+  }
+
+  /**
+   * Counts the cells on the border of a polygon drawn from cell to cell.
+   *
+   * @param corners the corner cells of the polygon in the order they are connected, clockwise or counterclockwise
+   * @return the number of cells on the border
+   */
+  public static long polygonBorderCells(final List<Matrix.Location> corners) {
+    long border = 0;
+    for (int i = 0; i < corners.size(); i++) {
+      Matrix.Location a = corners.get(i);
+      Matrix.Location b = corners.get((i + 1) % corners.size());
+      border += BigInteger.valueOf(Math.abs(a.row() - b.row())).gcd(BigInteger.valueOf(Math.abs(a.col() - b.col())))
+          .longValue();
+    }
+    return border;
+  }
+
+  /**
+   * Finds the smallest number that is not negative and gives each of the stated remainders when divided by the
+   * corresponding divisor (the Chinese remainder theorem).
+   * Example: remainders [2, 3, 2] and divisors [3, 5, 7] gives 23, since 23 % 3 = 2, 23 % 5 = 3 and 23 % 7 = 2.
+   * All such numbers are this number plus a multiple of the product of the divisors.
+   *
+   * @param remainders the remainder for each divisor
+   * @param divisors the divisors, where no two divisors may have a common factor
+   * @return the smallest number that gives all the remainders
+   * @throws ArithmeticException if two divisors have a common factor
+   */
+  public static BigInteger chineseRemainder(final List<Long> remainders, final List<Long> divisors) {
+    BigInteger product = BigInteger.ONE;
+    for (long divisor : divisors) {
+      product = product.multiply(BigInteger.valueOf(divisor));
+    }
+    BigInteger solution = BigInteger.ZERO;
+    for (int i = 0; i < divisors.size(); i++) {
+      BigInteger divisor = BigInteger.valueOf(divisors.get(i));
+      BigInteger others = product.divide(divisor);
+      solution = solution.add(BigInteger.valueOf(remainders.get(i)).multiply(others).multiply(others.modInverse(divisor)));
+    }
+    return solution.mod(product);
   }
 
 }

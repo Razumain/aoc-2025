@@ -8,14 +8,40 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The DisjointSet class implements a data structure for tracking a set of elements partitioned into disjoint subsets.
- * It provides efficient operations for union and find through the use of path compression and union by size.
- * This structure is commonly used in graph-related problems.
+ * Keeps track of which items belong together in groups, when the items are joined two at a time.
+ *
+ * <p>The items are numbered from 0. At start every item is a group of its own. Each call to
+ * {@link #combineSets(int, int)} states that two items belong together, which merges the groups of the two items into
+ * one group. At any time you can ask how many groups there are, how big they are and which items they hold.</p>
+ *
+ * <p>Typical use: the input lists connections ("A is connected to B") and the question is how many separate
+ * networks there are, how big the biggest network is, or whether two items are connected through any chain of
+ * connections.</p>
+ *
+ * <p>Example:</p>
+ * <pre>
+ *   DisjointSet groups = new DisjointSet(5);   // items 0, 1, 2, 3, 4 in five groups
+ *   groups.combineSets(0, 1);                  // groups: {0, 1} {2} {3} {4}
+ *   groups.combineSets(3, 4);                  // groups: {0, 1} {2} {3, 4}
+ *   groups.combineSets(1, 4);                  // groups: {0, 1, 3, 4} {2}
+ *   groups.getSetSizes();                      // [4, 1]
+ *   groups.getBiggestSetSize();                // 4
+ * </pre>
+ *
+ * <p>Every group has one item acting as its root, which is the identity of the group. Two items are in the same group
+ * if {@link #findRoot(int)} gives the same root for both. The class is also known as union-find. It stays fast for
+ * large inputs by using path compression and union by size.</p>
  */
 public class DisjointSet {
 
+  /** All items, where the position in the array is the number of the item */
   Node[] nodes;
 
+  /**
+   * Creates a disjoint set where every item is a group of its own.
+   *
+   * @param numberOfNodes the number of items, which get the numbers 0 to numberOfNodes - 1
+   */
   public DisjointSet(int numberOfNodes) {
     this.nodes = new Node[numberOfNodes];
     // register each node as its own group of size 1
@@ -25,11 +51,19 @@ public class DisjointSet {
   }
 
   /**
-   * Finds the representative element (or root) of the set containing the given node. This method uses path
-   * compression to optimize future calls by making nodes point directly to the root.
+   * Finds the root of the group that an item belongs to. The root is the item that identifies the group, so two items
+   * are in the same group exactly when they have the same root:
+   * <pre>
+   *   boolean sameGroup = groups.findRoot(a).index == groups.findRoot(b).index;
+   * </pre>
    *
-   * @param nodeIdx the index of the node to find the representative of
-   * @return the index of the representative (root) of the set containing the node
+   * <p>The size field of the returned root node holds the number of items in the group. The size field of a node
+   * that is not a root is not kept up to date and must not be used.</p>
+   *
+   * <p>This method uses path compression to optimize future calls by making nodes point directly to the root.</p>
+   *
+   * @param nodeIdx the number of the item to find the root for
+   * @return the root node of the group that holds the item
    */
   public Node findRoot(int nodeIdx) {
     Node node = nodes[nodeIdx];
@@ -43,12 +77,15 @@ public class DisjointSet {
   }
 
   /**
-   * Merges the sets containing two specified elements into a single set. If the two elements are already in the same
-   * set, no action is performed. Uses union by size strategy to attach the smaller set to the larger set to keep the
-   * structure efficient.
+   * States that two items belong together, which merges the group of the first item and the group of the second item
+   * into one group. All items of both groups are in the same group after this call. If the two items are already in
+   * the same group, nothing happens.
    *
-   * @param firstIndex the first element
-   * @param secondIndex the second element
+   * <p>Uses union by size strategy to attach the smaller group to the larger group to keep the structure
+   * efficient.</p>
+   *
+   * @param firstIndex the number of the first item
+   * @param secondIndex the number of the second item
    */
   public void combineSets(int firstIndex, int secondIndex) {
     Node firstRoot = findRoot(firstIndex);
@@ -74,6 +111,11 @@ public class DisjointSet {
     nodes[largestGroupRoot.index].size += nodes[smallestGroupRoot.index].size;
   }
 
+  /**
+   * Provides the size of every group. The number of groups is the size of the returned list.
+   *
+   * @return the number of items in each group, ordered by the number of the root item of the group
+   */
   public List<Integer> getSetSizes() {
     List<Integer> sizes = new ArrayList<>();
     for (int i = 0; i < nodes.length; i++) {
@@ -86,9 +128,9 @@ public class DisjointSet {
 
 
   /**
-   * Determines the size of the largest set in the current data structure.
+   * Provides the number of items in the biggest group.
    *
-   * @return the size of the largest set
+   * @return the size of the biggest group
    */
   public int getBiggestSetSize() {
     int max = 0;
@@ -100,6 +142,11 @@ public class DisjointSet {
     return max;
   }
 
+  /**
+   * Provides the root item of every group. The number of groups is the size of the returned list.
+   *
+   * @return the numbers of the items that are roots, in ascending order
+   */
   public List<Integer> getRootNodes() {
     List<Integer> result = new ArrayList<>();
     for (int i = 0; i < nodes.length; i++) {
@@ -111,11 +158,10 @@ public class DisjointSet {
   }
 
   /**
-   * Retrieves the disjoint sets formed by the nodes in the structure.
-   * Each set is represented as a mapping from the representative element (or root) of the set
-   * to a list of nodes that belong to that set.
+   * Provides all groups with the items they hold. Use the index field of each node to get the number of the item.
    *
-   * @return a map where the key is the root node of a set, and the value is a list of nodes belonging to that set
+   * @return a map with one entry for each group, where the key is the number of the root item of the group and the
+   *         value is all nodes of the group, the root included
    */
   public Map<Integer, List<Node>> getDisjointSets() {
     Map<Integer, List<Node>> result = new HashMap<>();
@@ -129,6 +175,9 @@ public class DisjointSet {
     return result;
   }
 
+  /**
+   * An item and its place in the group it belongs to.
+   */
   @AllArgsConstructor
   public final class Node{
     // The immediate parent node index of this node

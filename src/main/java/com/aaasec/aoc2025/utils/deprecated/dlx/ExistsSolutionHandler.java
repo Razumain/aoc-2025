@@ -1,4 +1,4 @@
-package com.aaasec.aoc2025.utils.dlx;
+package com.aaasec.aoc2025.utils.deprecated.dlx;
 
 import java.util.List; /**
  * Use this to answer the question "does at least one solution exist?"
